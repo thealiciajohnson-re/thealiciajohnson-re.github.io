@@ -15,7 +15,7 @@
 <title>What's Your North Bay Home Worth? — Free Home Value Quiz | Alicia Johnson</title>
 <meta name="description" content="Answer 8 quick questions and Alicia Johnson will text you an honest value range for your Sonoma, Napa, Marin or Mendocino County home — based on real comparable sales, not a robo-estimate.">
 <meta property="og:title" content="What Could Your North Bay Home Really Sell For?">
-<meta property="og:description" content="Napa, Marin, Sonoma & Mendocino homeowners — answer 8 quick questions and I'll text you an honest value range from real comparable sales, not a robo-estimate.">
+<meta property="og:description" content="Napa, Marin, Sonoma & Mendocino homeowners — answer 4 quick questions and I'll text you an honest value range from real comparable sales, not a robo-estimate.">
 <style>
   :root{--green:#1b4f3a;--green2:#227a52;--ink:#1a2b22;--mute:#6b7d73;--gold:#b08d4f;--bg:#f4f6f3;--card:#ffffff;--line:#e6ebe6;}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -87,6 +87,7 @@
 </style>
 </head>
 <body>
+<script>window.PREVIEW=false;</script>
 <div class="wrap">
 
   <!-- ============ OPT-IN ============ -->
@@ -96,9 +97,9 @@
     <div class="card center">
       <div class="eyebrow">The Home Value Quiz</div>
       <h1>What could your home really sell for?</h1>
-      <p class="sub">Napa, Marin, Sonoma &amp; Mendocino homeowners — answer 8 quick questions and I'll pull <b>real comparable sales</b> in your neighborhood and text you an honest value range, not a robo-estimate.</p>
+      <p class="sub">Napa, Marin, Sonoma &amp; Mendocino homeowners — share where to text it, then answer 4 quick questions and I'll pull <b>real comparable sales</b> in your neighborhood and text you an honest value range, not a robo-estimate.</p>
       <button class="btn" onclick="start()">Start the Free Quiz &rarr;</button>
-      <div class="trust"><span>✓ 100% free</span><span>✓ Takes 2 minutes</span><span>✓ Your answers stay private</span></div>
+      <div class="trust"><span>✓ 100% free</span><span>✓ Takes 60 seconds</span><span>✓ Your answers stay private</span></div>
       <div class="agentbar">
         <img src="https://thealiciajohnsonhomes.com/images/alicia.jpg" alt="Alicia Johnson" onerror="this.style.display='none'">
         <div><div class="n">Alicia Johnson</div><div class="r">Realtor · Excellerate Real Estate · DRE #02272644</div></div>
@@ -146,9 +147,6 @@
           <div class="f"><div class="k">Your gut number</div><div class="v" id="pNum">—</div></div>
           <div class="f"><div class="k">Timeline</div><div class="v" id="pTime">—</div></div>
         </div>
-        <div style="margin-bottom:10px"><div class="k">What matters most, in order</div><div class="v" id="pRank" style="font-size:14px;font-weight:500">—</div></div>
-        <div style="margin-bottom:10px"><div class="k">On my radar for you</div><div id="pWorry">—</div></div>
-        <div><div class="k">A home run sale, in your words</div><div class="quote" id="pDream">—</div></div>
       </div>
     </div>
     <div class="footer">Talk soon! — Alicia Johnson · 707-849-6775 · DRE #02272644<br><a href="https://thealiciajohnsonhomes.com/">thealiciajohnsonhomes.com</a></div>
@@ -162,23 +160,18 @@ var CC = "alicialjohnson23@gmail.com,alicia.johnson2@followupboss.me"; // person
 
 var A = {}; // answers
 var step = 0;
+var QUIZ_URL = "https://mdlonovzxkpcahopwvac.supabase.co/functions/v1/quiz-lead";
 
 var QUESTIONS = [
+  {id:"contact", type:"contact", q:"Where should I send your value range?", help:"First things first — so I can text you your custom range. Then just 4 quick taps."},
   {id:"reason", type:"tap", q:"What's got you thinking about selling?", help:"Pick the closest one — there's no wrong door here.",
    opts:["We've outgrown this place","It's more house than we need now","Relocating for work or family","Curious what the equity could do for us","Just curious what it's worth"]},
   {id:"property", type:"tap", q:"What kind of place is it?", help:"So I can pull the right comparable sales.",
    opts:["Single-family house","Condo or townhouse","Multi-unit / income property","Land or something else"], area:true},
   {id:"timeline", type:"tap", q:"When would a sale ideally happen?", help:"This just helps me know how to help.",
    opts:["As soon as possible","Within 3 months","3–6 months","6–12 months","Just exploring for now"]},
-  {id:"priorities", type:"rank", q:"Rank what matters most in your sale", help:"Drag the top one up. This becomes your game plan.",
-   opts:["The highest possible price","Certainty the deal actually closes","The least hassle and disruption"]},
   {id:"gut", type:"slider", q:"What do you think it would sell for today?", help:"Your best guess is perfect — slide to your number.",
-   min:250000, max:3000000, stepv:10000, def:750000},
-  {id:"worries", type:"multi", q:"What worries you most about selling?", help:"Pick any that feel true.",
-   opts:["Pricing it wrong","Strangers walking through the house","It won't sell fast enough","Fees & costs eating my profit","Timing the market","Repairs before listing"]},
-  {id:"dream", type:"text", q:"Describe a home run sale, in your words", help:"One sentence is plenty. This tells me what a win looks like to you.",
-   placeholder:"e.g. Sold over asking in two weeks with no drama"},
-  {id:"contact", type:"contact", q:"Where should I text your results?", help:"Last step — your honest value range is on the way."}
+   min:250000, max:3000000, stepv:10000, def:750000}
 ];
 
 function $(id){return document.getElementById(id);}
@@ -258,31 +251,35 @@ function valid(){
 function next(){
   var e=valid();
   if(e){ $("qerr").textContent=e; $("qerr").classList.remove("hidden"); return; }
+  if(step===0){ submitStart(); }
   if(step<QUESTIONS.length-1){ step++; render(); }
-  else submit();
+  else submitComplete();
+}
+
+function basePayload(){
+  return { first:A.first, last:A.last, phone:A.phone, email:A.email, smsConsent:!!A.smsConsent };
+}
+function submitStart(){
+  if(window.PREVIEW) return;
+  try{ fetch(QUIZ_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign(basePayload(),{stage:"start"})),keepalive:true}).catch(function(){}); }catch(e){}
 }
 
 function fmtRank(a){ return (a||[]).map(function(o,i){return (i+1)+". "+o;}).join("  |  "); }
 function suggestedText(){
   var num = A.gut?money(A.gut):"your estimate";
-  var worry = (A.worries&&A.worries[0])?A.worries[0].toLowerCase():"getting it right";
-  return "Hi "+(A.first||"there")+", it's Alicia. Just read your quiz — you guessed "+num+" for your place in "+(A.area||"your area")+". I pulled real sold prices and there's a gap worth talking about. I also saw "+worry+" is on your mind — that's exactly what I help with. Want me to send the range?";
+  return "Hi "+(A.first||"there")+", it's Alicia. Just saw your quiz — you're thinking "+num+" for your place in "+(A.area||"your area")+". I pulled real sold prices nearby and there's something worth talking about. Want me to send your range?";
 }
 
-function submit(){
+function submitComplete(){
   $("nextBtn").disabled=true; $("nextBtn").textContent="Sending…";
-  var payload = {
-    first: A.first, last: A.last, phone: A.phone, email: A.email,
+  if(window.PREVIEW){ setTimeout(showThanks,400); return; }
+  var payload = Object.assign(basePayload(), {
     reason: A.reason, property: A.property, area: A.area, timeline: A.timeline,
-    priorities: fmtRank(A.priorities), gut: A.gut?money(A.gut):"",
-    worries: (A.worries||[]).join(", "), dream: A.dream, suggestedText: suggestedText(),
-    smsConsent: !!A.smsConsent
-  };
-  // Flow the lead straight into Alicia's CRM (not Follow Up Boss).
-  fetch("https://mdlonovzxkpcahopwvac.supabase.co/functions/v1/quiz-lead", {
-    method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)
-  }).then(function(r){return r.json();}).then(function(){ showThanks(); })
-   .catch(function(){ showThanks(); }); // never lose the lead's confidence on a hiccup
+    gut: A.gut?money(A.gut):"", suggestedText: suggestedText(), stage:"complete"
+  });
+  fetch(QUIZ_URL, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload) })
+    .then(function(r){return r.json();}).then(function(){ showThanks(); })
+    .catch(function(){ showThanks(); });
 }
 
 function showThanks(){
@@ -292,9 +289,6 @@ function showThanks(){
   $("pArea").textContent = A.area||"—";
   $("pNum").textContent = A.gut?money(A.gut):"—";
   $("pTime").textContent = A.timeline||"—";
-  $("pRank").textContent = fmtRank(A.priorities)||"—";
-  $("pWorry").innerHTML = (A.worries&&A.worries.length)? A.worries.map(function(w){return '<span class="worrytag">'+w+'</span>';}).join("") : "—";
-  $("pDream").textContent = A.dream? ("“"+A.dream+"”") : "—";
   window.scrollTo(0,0);
 }
 
